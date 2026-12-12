@@ -24,7 +24,7 @@
   async function refresh() {
     try {
       const p = await getPresets();
-      preset = (p.presets.find((x) => x.slot === p.active)?.name ?? "Normal").toUpperCase();
+      preset = p.presets.find((x) => x.slot === p.active)?.name ?? "Normal";
     } catch {
       // the menu still works without the readout
     }
@@ -69,18 +69,18 @@
 {#key openSeq}
   <div class="tray" role="menu" aria-label="EXFIL tray menu" tabindex="-1" use:autofocus bind:this={menuEl} onkeydown={onMenuKey}>
     <div class="brand">
-      <span class="sq"></span>
-      <span class="name display">EXFIL</span>
+      <img class="logo" src="/favicon.png" alt="" draggable="false" />
+      <span class="name">EXFIL</span>
       {#if version}<span class="ver mono">v{version}</span>{/if}
     </div>
-    <div class="active mono">
-      <span class="k">ACTIVE</span>
+    <div class="active">
+      <span class="k">Active preset</span>
       <span class="v">{preset}</span>
     </div>
-    <button class="item" role="menuitem" onclick={() => act("show")}><AppWindow size={13} /> SHOW EXFIL</button>
-    <button class="item" role="menuitem" onclick={() => act("reset")}><RotateCcw size={13} /> RESET DISPLAY</button>
+    <button class="item" role="menuitem" onclick={() => act("show")}><AppWindow size={15} /> Show EXFIL</button>
+    <button class="item" role="menuitem" onclick={() => act("reset")}><RotateCcw size={15} /> Reset display</button>
     <div class="sep"></div>
-    <button class="item danger" role="menuitem" onclick={() => act("quit")}><Power size={13} /> QUIT</button>
+    <button class="item danger" role="menuitem" onclick={() => act("quit")}><Power size={15} /> Quit</button>
   </div>
 {/key}
 
@@ -101,22 +101,21 @@
     position: fixed;
     top: 12px;
     left: 12px;
-    width: 200px;
+    width: 210px;
     padding: 6px;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    background: oklch(0.14 0.004 250);
-    border: 1px solid var(--hud-line-5);
-    border-top: 2px solid var(--accent);
-    border-radius: var(--hud-r);
-    box-shadow: 0 18px 40px oklch(0 0 0 / 0.6);
-    animation: tray-in 130ms var(--ease-hud);
+    gap: 1px;
+    background: var(--elevated);
+    border: 1px solid var(--line-2);
+    border-radius: 12px;
+    box-shadow: var(--highlight), 0 14px 34px oklch(0 0 0 / 0.55);
+    animation: tray-in 140ms var(--ease);
     transform-origin: bottom left;
     outline: none;
   }
   @keyframes tray-in {
-    from { opacity: 0; transform: scale(0.96) translateY(4px); }
+    from { opacity: 0; transform: scale(0.97) translateY(4px); }
     to { opacity: 1; transform: none; }
   }
   .brand {
@@ -125,38 +124,40 @@
     gap: 8px;
     padding: 6px 8px 4px;
   }
-  .sq {
-    width: 8px;
-    height: 8px;
-    border-radius: 1px;
-    background: var(--accent);
-    box-shadow: 0 0 8px color-mix(in oklab, var(--accent) 70%, transparent);
+  .logo {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    -webkit-user-drag: none;
   }
   .name {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    color: var(--hud-fg-hi);
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    color: var(--fg);
   }
   .ver {
     margin-left: auto;
-    font-size: 10px;
-    color: var(--hud-fg-faint);
+    font-size: 11px;
+    color: var(--fg-faint);
   }
   .active {
     display: flex;
-    gap: 8px;
-    padding: 4px 8px 8px;
-    font-size: 9.5px;
-    letter-spacing: 0.06em;
-    border-bottom: 1px solid var(--hud-line-2);
-    margin-bottom: 4px;
+    flex-direction: column;
+    gap: 1px;
+    margin: 4px 2px 6px;
+    padding: 7px 8px;
+    border-radius: 8px;
+    background: oklch(1 0 0 / 0.04);
+    font-size: 11.5px;
   }
   .active .k {
-    color: var(--hud-fg-faint);
+    color: var(--fg-faint);
   }
   .active .v {
-    color: var(--hud-fg-3);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -164,35 +165,37 @@
   .item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    height: 28px;
-    padding: 0 8px;
+    gap: 9px;
+    height: 32px;
+    padding: 0 9px;
     border: 0;
-    border-radius: var(--hud-r);
+    border-radius: 7px;
     background: transparent;
-    font-family: var(--font-display);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    color: var(--hud-fg-2);
+    font-size: 13px;
+    color: var(--fg-2);
     text-align: left;
     cursor: pointer;
   }
+  .item :global(svg) {
+    color: var(--fg-muted);
+  }
   .item:hover,
   .item:focus-visible {
-    background: var(--hud-hover);
-    color: var(--hud-fg-hi);
+    background: oklch(1 0 0 / 0.07);
+    color: var(--fg);
     outline: none;
   }
-  .item.danger {
+  .item.danger,
+  .item.danger :global(svg) {
     color: var(--danger);
   }
-  .item.danger:hover {
+  .item.danger:hover,
+  .item.danger:focus-visible {
     background: var(--danger-soft);
   }
   .sep {
     height: 1px;
-    margin: 3px 4px;
-    background: var(--hud-line-2);
+    margin: 3px 6px;
+    background: var(--line);
   }
 </style>

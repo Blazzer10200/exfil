@@ -196,6 +196,95 @@ pub fn get_in_front(state: State<AppState>) -> Option<String> {
     lock(&state.in_front).clone()
 }
 
+/// One monitor for the Settings list: what it is, whether Windows HDR is on,
+/// and whether presets colour it.
+#[derive(serde::Serialize)]
+pub struct MonitorRow {
+    #[serde(flatten)]
+    monitor: crate::displays::Monitor,
+    colored: bool,
+}
+
+fn monitor_rows() -> Result<Vec<MonitorRow>, String> {
+    let all = crate::displays::active()?;
+    Ok(all
+        .iter()
+        .map(|m| MonitorRow {
+            colored: crate::displays::is_colored(m, &all),
+            monitor: m.clone(),
+        })
+        .collect())
+}
+
+/// Connected monitors, left to right.
+#[tauri::command]
+pub fn list_monitors() -> Result<Vec<MonitorRow>, String> {
+    monitor_rows()
+}
+
+/// Choose which monitors presets colour (`ids` empty = every monitor). The
+/// active preset is re-applied right away. Returns the fresh list.
+#[tauri::command]
+pub fn set_monitors(state: State<AppState>, ids: Vec<String>) -> Result<Vec<MonitorRow>, String> {
+    state.set_monitors(ids)?;
+    monitor_rows()
+}
+
+/// Switch Windows HDR for one monitor only. Returns the fresh monitor list
+/// (Windows takes a moment to switch, so the HDR flag is re-read after it).
+#[tauri::command]
+pub async fn set_hdr(id: String, on: bool) -> Result<Vec<MonitorRow>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::displays::set_hdr(&id, on)?;
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        monitor_rows()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// One monitor's white balance on the GPU: red/green/blue multipliers
+/// (0.5..=1.0, 1.0 = unchanged), keyed by `Monitor::id`.
+#[tauri::command]
+pub fn get_white_balance(state: State<AppState>, id: String) -> [f64; 3] {
+    lock(&state.store)
+        .white
+        .iter()
+        .find(|w| w.id == id)
+        .map(|w| [w.r, w.g, w.b])
+        .unwrap_or([1.0, 1.0, 1.0])
+}
+
+/// Set one monitor's white balance; only that monitor changes.
+#[tauri::command]
+pub fn set_white_balance(
+    state: State<AppState>,
+    id: String,
+    r: f64,
+    g: f64,
+    b: f64,
+) -> Result<(), String> {
+    state.set_white_balance(id, [r, g, b])
+}
+
+/// The monitor's own brightness / contrast / RGB gain over DDC/CI. Off the
+/// main thread: DDC/CI takes tens of milliseconds per value.
+#[tauri::command]
+pub async fn get_monitor_controls(gdi: String) -> Result<Vec<crate::ddc::Control>, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::ddc::read(&gdi))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Set one DDC/CI control ("brightness", "contrast", "red", "green", "blue").
+/// Returns the value the monitor reports afterwards.
+#[tauri::command]
+pub async fn set_monitor_control(gdi: String, control: String, value: u32) -> Result<u32, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::ddc::write(&gdi, &control, value))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Primary monitor as the preview labels it: device name + physical size.
 #[derive(serde::Serialize)]
 pub struct MonitorInfo {

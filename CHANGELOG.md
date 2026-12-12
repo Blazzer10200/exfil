@@ -2,9 +2,28 @@
 
 All notable changes to EXFIL. Earlier releases are described in their git tags.
 
-## [Unreleased]
+## [2.6.0] — 2026-12-11
 
 ### Added
+- **Monitors** (Settings). Choose which monitors your presets colour; the rest
+  stay native. All of them by default, as before.
+- **HDR-safe.** A monitor running Windows HDR keeps a neutral gamma ramp (a
+  gamma ramp is an SDR tool and washes HDR out). Vibrance still applies, and
+  turning HDR off brings the preset back within a second.
+- **Color fix per monitor** (Settings → Monitors → Tune). Red / green / blue
+  white balance done on the graphics card for one monitor only, so it works
+  whatever mode the monitor itself is in (paused while that monitor is in HDR).
+  Stays through Normal; removed when EXFIL quits.
+- **HDR on / off per monitor** (Settings → Monitors). Windows' Win+Alt+B
+  switches every HDR monitor at once; this switches just one.
+- **Tune** (Settings → Monitors). Live sliders for the monitor's own
+  brightness, contrast and red / green / blue, over DDC/CI: the same values its
+  on-screen menu changes, saved in the monitor. Undo puts back what it had when
+  you opened the panel.
+- A monitor that is plugged in, wakes from sleep or switches HDR gets what was
+  on screen re-applied (the driver puts it back on default vibrance).
+- **New look ("Ember").** A sidebar preset list, rounded cards, an amber
+  accent and floating toasts.
 - **Smooth gradients** (Settings → General, NVIDIA only). Switches on the GPU
   driver's temporal dithering, which hides the banding a preset can cause on an
   8-bit signal. Off by default; EXFIL hands dithering back to the driver when
@@ -29,7 +48,6 @@ All notable changes to EXFIL. Earlier releases are described in their git tags.
 - Internal cleanup with no behaviour change: the backend is split into focused
   modules, the frontend lost its unused options, and CI now runs the
   typecheck, rustfmt, clippy and the unit tests on every push.
-
 - **Security updates.** Tauri 2.12 and its plugins, with the patched `zip`
   (updater) and `rustls` (TLS) libraries.
 - Lighter in the background: the in-front lookup no longer builds a list of

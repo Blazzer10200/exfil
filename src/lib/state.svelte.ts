@@ -19,6 +19,7 @@ import {
   savePreset,
   selectPreset,
   setBinding,
+  slotAccent,
   type ColorDials,
   type MonitorInfo,
   type Preset,
@@ -59,6 +60,11 @@ class AppStore {
   shades = $state(256);
   view = $state<View>("games");
   grid = $state(prefs.grid);
+  // ── shared UI state (the sidebar and the Color view both open these) ──
+  /** Program picker: create a preset from a game, or bind the active preset. */
+  picker = $state<null | "create" | "bind">(null);
+  /** The Color header shows the inline rename field for the active preset. */
+  renaming = $state(false);
 
   current = $derived(this.presets.find((p) => p.slot === this.active));
   readOnly = $derived(this.active === "Normal");
@@ -67,11 +73,14 @@ class AppStore {
   vendor = $derived(this.status?.vendor ?? null);
   vibranceMax = $derived(this.status?.vibrance?.max ?? 100);
   vibranceMin = $derived(this.status?.vibrance?.min ?? 0);
+  /** Vibrance the dial shows: Normal shows the native driver default it restores. */
+  vibranceShown = $derived(this.readOnly ? (this.status?.vibrance?.default ?? this.vibrance) : this.vibrance);
   // Preview saturation normalized around the driver DEFAULT: 0 at default,
   // 1 at max, negative below — so neutral previews the same on every vendor.
+  // Normal restores the driver's native level, whatever its stored value says.
   vibranceNorm = $derived.by(() => {
     const info = this.status?.vibrance;
-    if (!info) return 0;
+    if (!info || this.readOnly) return 0;
     if (this.vibrance >= info.default)
       return info.max > info.default ? (this.vibrance - info.default) / (info.max - info.default) : 0;
     return info.default > info.min ? (this.vibrance - info.default) / (info.default - info.min) : 0;
@@ -89,8 +98,10 @@ class AppStore {
       .flatMap((p) => (p.exe ? [{ exe: p.exe, preset: p }] : []))
       .sort((a, b) => a.exe.localeCompare(b.exe)),
   );
-  /** A bound program is in front (drives the Games badge + IN FRONT readout). */
+  /** A bound program is in front (drives the Games badge + the in-front readout). */
   inFrontBound = $derived(!!this.inFront && this.bindings.some((b) => b.exe === this.inFront));
+  /** Accent of the active preset: tints the ambient glow and the preview. */
+  activeAccent = $derived(this.accentFor(this.active));
 
   #unlisten: UnlistenFn[] = [];
 
@@ -114,7 +125,7 @@ class AppStore {
     try {
       this.shades = await countShades($state.snapshot(this.dials), this.outputBits);
     } catch (e) {
-      toast.error(`✕ SHADES READOUT · ${reason(e)}`);
+      toast.error(`Couldn't count shades: ${reason(e)}`);
     }
   }
   /** Make `p` the active preset on the display and in the UI. */
@@ -132,8 +143,19 @@ class AppStore {
       // the original failure is already on screen
     }
   }
+  /** Palette accent of a preset (index among the non-Normal presets). */
+  accentFor(slot: string): string {
+    const i = this.presets.filter((p) => p.slot !== "Normal").findIndex((p) => p.slot === slot);
+    return slotAccent(slot, Math.max(0, i));
+  }
   /** Name of the preset a program is bound to, if any. */
   boundTo = (exe: string) => this.bindings.find((b) => b.exe === exe)?.preset.name ?? null;
+
+  /** Re-read GPU status: the coloured monitors decide the bit depth. */
+  async refreshStatus() {
+    this.status = await getStatus();
+    void this.#refreshShades();
+  }
 
   async boot() {
     try {
@@ -150,7 +172,7 @@ class AppStore {
       this.inFront = await getInFront();
       this.monitor = await primaryMonitor();
     } catch (e) {
-      toast.error(`✕ LOAD FAILED · ${reason(e)}`);
+      toast.error(`Couldn't load presets: ${reason(e)}`);
     }
     // First run lands on Games (nothing bound yet); afterwards, the last view.
     this.view = prefs.view ?? (this.bindings.length ? "color" : "games");
@@ -158,7 +180,7 @@ class AppStore {
     try {
       await this.#listen();
     } catch (e) {
-      toast.error(`✕ EVENTS UNAVAILABLE · ${reason(e)}`);
+      toast.error(`Live updates unavailable: ${reason(e)}`);
     }
   }
 
@@ -175,18 +197,18 @@ class AppStore {
         if (p.slot === this.active) return;
         this.active = p.slot;
         this.#loadInto(p);
-        toast.info(`⇄ AUTO-SWITCHED → ${p.name.toUpperCase()}`);
+        toast.info(`Switched to ${p.name}`);
       }),
       await listen<UpdateMeta>("update-available", (e) => {
         this.updateMeta = e.payload;
-        toast.info(`⇡ UPDATE READY · v${e.payload.version} · SETTINGS → ABOUT`);
+        toast.info(`Update v${e.payload.version} is ready to install in Settings`);
       }),
       await listen<string | null>("in-front", (e) => {
         this.inFront = e.payload;
       }),
       await listen<number>("update-progress", (e) => {
         this.updateProgress = e.payload;
-        toast.info(`UPDATING · ${e.payload}%`, { spin: true, sticky: true });
+        toast.info(`Updating… ${e.payload}%`, { spin: true, sticky: true });
       }),
     );
   }
@@ -206,7 +228,7 @@ class AppStore {
       const idx = this.presets.findIndex((x) => x.slot === slot);
       if (idx >= 0) this.presets[idx] = p;
     } catch (e) {
-      toast.error(`✕ APPLY FAILED · ${reason(e)}`);
+      toast.error(`Couldn't apply: ${reason(e)}`);
     } finally {
       this.busy = false;
     }
@@ -222,7 +244,7 @@ class AppStore {
         await applyColor($state.snapshot(this.dials), this.vibrance);
         await this.#refreshShades();
       } catch (e) {
-        toast.error(`✕ APPLY FAILED · ${reason(e)}`);
+        toast.error(`Couldn't apply: ${reason(e)}`);
       }
     }, 40);
   }
@@ -234,9 +256,9 @@ class AppStore {
       const idx = this.presets.findIndex((x) => x.slot === this.active);
       if (idx >= 0)
         this.presets[idx] = { ...this.presets[idx], dials: { ...this.dials }, vibrance: this.vibrance };
-      toast.ok(`✓ SAVED · ${this.current?.name.toUpperCase()}`);
+      toast.ok(`Saved ${this.current?.name ?? "preset"}`);
     } catch (e) {
-      toast.error(`✕ SAVE FAILED · ${reason(e)}`, { label: "RETRY", run: () => void this.save() });
+      toast.error(`Couldn't save: ${reason(e)}`, { label: "Retry", run: () => void this.save() });
     }
   }
 
@@ -251,9 +273,9 @@ class AppStore {
     this.busy = true;
     try {
       await resetDisplay();
-      toast.ok("✓ DISPLAY RESET · NATIVE");
+      toast.ok("Display reset to native color");
     } catch (e) {
-      toast.error(`✕ RESET FAILED · ${reason(e)}`);
+      toast.error(`Couldn't reset the display: ${reason(e)}`);
     } finally {
       this.busy = false;
     }
@@ -268,7 +290,7 @@ class AppStore {
       await this.#activate(p);
       return p;
     } catch (e) {
-      toast.error(`✕ CREATE FAILED · ${reason(e)}`);
+      toast.error(`Couldn't create a preset: ${reason(e)}`);
       return null;
     } finally {
       this.busy = false;
@@ -281,7 +303,7 @@ class AppStore {
     const bound = this.presets.find((p) => p.exe === exe);
     if (bound) {
       await this.pickPreset(bound.slot);
-      toast.info(`↳ ALREADY BOUND · ${bound.name.toUpperCase()}`);
+      toast.info(`Already bound to ${bound.name}`);
       return;
     }
     this.busy = true;
@@ -291,9 +313,9 @@ class AppStore {
       const store = await setBinding(p.slot, exe);
       this.presets = store.presets;
       await this.#activate(this.presets.find((x) => x.slot === p.slot) ?? p);
-      toast.ok(`✓ BOUND · ${exe.toUpperCase()}`);
+      toast.ok(`Bound to ${exe}`);
     } catch (e) {
-      toast.error(`✕ BIND FAILED · ${reason(e)}`);
+      toast.error(`Couldn't bind: ${reason(e)}`);
       await this.#resync();
     } finally {
       this.busy = false;
@@ -310,9 +332,9 @@ class AppStore {
       const dup = { ...p, dials: { ...src.dials }, vibrance: src.vibrance };
       this.presets = [...this.presets, dup];
       await this.#activate(dup);
-      toast.ok(`✓ DUPLICATED · ${dup.name.toUpperCase()}`);
+      toast.ok(`Duplicated as ${dup.name}`);
     } catch (e) {
-      toast.error(`✕ DUPLICATE FAILED · ${reason(e)}`);
+      toast.error(`Couldn't duplicate: ${reason(e)}`);
       await this.#resync();
     } finally {
       this.busy = false;
@@ -334,9 +356,9 @@ class AppStore {
           this.#loadInto(p);
         }
       }
-      toast.ok("✓ PRESET DELETED");
+      toast.ok("Preset deleted");
     } catch (e) {
-      toast.error(`✕ DELETE FAILED · ${reason(e)}`);
+      toast.error(`Couldn't delete: ${reason(e)}`);
     } finally {
       this.busy = false;
     }
@@ -347,9 +369,9 @@ class AppStore {
       await renamePreset(slot, name);
       const idx = this.presets.findIndex((x) => x.slot === slot);
       if (idx >= 0) this.presets[idx] = { ...this.presets[idx], name };
-      toast.ok(`✓ RENAMED · ${name.toUpperCase()}`);
+      toast.ok(`Renamed to ${name}`);
     } catch (e) {
-      toast.error(`✕ RENAME FAILED · ${reason(e)}`);
+      toast.error(`Couldn't rename: ${reason(e)}`);
     }
   }
 
@@ -358,10 +380,10 @@ class AppStore {
     try {
       const store = await setBinding(slot, exe);
       this.presets = store.presets;
-      toast.ok(exe ? `✓ BOUND · ${exe.toUpperCase()}` : "✓ UNBOUND");
+      toast.ok(exe ? `Bound to ${exe}` : "Unbound");
       return true;
     } catch (e) {
-      toast.error(`✕ BIND FAILED · ${reason(e)}`);
+      toast.error(`Couldn't bind: ${reason(e)}`);
       return false;
     }
   }
@@ -377,7 +399,7 @@ class AppStore {
     } catch (e) {
       // A failed check is not "up to date".
       this.updatePhase = "idle";
-      toast.error(`✕ UPDATE CHECK FAILED · ${reason(e)}`);
+      toast.error(`Couldn't check for updates: ${reason(e)}`);
       return;
     }
     if (this.updateMeta) {
@@ -398,7 +420,7 @@ class AppStore {
       await installUpdate(); // only settles on failure — success relaunches
     } catch (e) {
       this.updatePhase = "idle";
-      toast.error(`✕ UPDATE FAILED · ${reason(e)}`, { label: "RETRY", run: () => void this.installUpdate() });
+      toast.error(`Update failed: ${reason(e)}`, { label: "Retry", run: () => void this.installUpdate() });
     }
   }
 }

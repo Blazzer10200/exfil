@@ -55,7 +55,7 @@
       <div class="menu-sep"></div>
     {:else}
       <button class="menu-item" class:danger={it.danger} role="menuitem" disabled={it.disabled} onclick={() => pick(it)}>
-        {#if it.icon}<it.icon size={13} />{/if}
+        {#if it.icon}<it.icon size={15} />{/if}
         {it.label}
       </button>
     {/if}

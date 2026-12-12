@@ -9,6 +9,8 @@
 //!   NvAPI_EnumNvidiaDisplayHandle   0x9ABDD40D
 //!   NvAPI_GetDVCInfoEx              0x0E45002D   (driver-reported scale; measured here 0..=100, default 50)
 //!   NvAPI_SetDVCLevelEx             0x4A82C2B1
+//!   NvAPI_GetAssociatedNvidiaDisplayName 0x22A78B05 (handle -> "\\.\DISPLAYn",
+//!                                   matched against `displays::plan` to colour only the chosen monitors)
 //!
 //! Dithering (smooths the banding a gamma ramp causes on an 8-bit signal) uses
 //! the same route. The dither ordinals are not in the public header either;
@@ -25,7 +27,7 @@
 //! BattlEye / EAC safe — this is the same path the Nvidia Control Panel uses.
 
 use crate::vibrance::{clamp_level, for_each_display, VibranceInfo};
-use std::os::raw::{c_int, c_void};
+use std::os::raw::{c_char, c_int, c_void};
 
 type NvApiStatus = c_int; // 0 == NVAPI_OK
 type NvDisplayHandle = *mut c_void;
@@ -105,6 +107,7 @@ type FnGetDvcEx =
     unsafe extern "C" fn(NvDisplayHandle, u32, *mut NvDisplayDvcInfoEx) -> NvApiStatus;
 type FnSetDvcEx =
     unsafe extern "C" fn(NvDisplayHandle, u32, *mut NvDisplayDvcInfoEx) -> NvApiStatus;
+type FnDisplayName = unsafe extern "C" fn(NvDisplayHandle, *mut [c_char; 64]) -> NvApiStatus;
 type FnOutputId = unsafe extern "C" fn(NvDisplayHandle, *mut u32) -> NvApiStatus;
 type FnGpusFromDisplay =
     unsafe extern "C" fn(NvDisplayHandle, *mut NvPhysicalGpuHandle, *mut u32) -> NvApiStatus;
@@ -158,9 +161,39 @@ impl Nvapi {
         }
     }
 
-    /// Enumerate the first NVIDIA display handle (the primary GPU output).
+    /// The output the UI reads its vibrance scale from: the first one the
+    /// user chose to colour, else the first output.
     fn primary_display(&self) -> Option<NvDisplayHandle> {
-        self.all_displays().into_iter().next()
+        let all = self.all_displays();
+        let plan = crate::displays::plan();
+        all.iter()
+            .copied()
+            .find(|&d| self.colors(&plan, d))
+            .or_else(|| all.first().copied())
+    }
+
+    /// `\\.\DISPLAYn` of an output, the name gamma and `displays` use.
+    fn gdi_name(&self, display: NvDisplayHandle) -> Option<String> {
+        let name_fn: FnDisplayName = self.resolve(0x22A7_8B05)?;
+        let mut buf: [c_char; 64] = [0; 64];
+        if unsafe { name_fn(display, &mut buf) } != NVAPI_OK {
+            return None;
+        }
+        let bytes: Vec<u8> = buf
+            .iter()
+            .take_while(|&&c| c != 0)
+            .map(|&c| c as u8)
+            .collect();
+        Some(String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    /// Does the user want this output coloured? An output whose name can't
+    /// be read is coloured only when every monitor is.
+    fn colors(&self, plan: &crate::displays::Plan, display: NvDisplayHandle) -> bool {
+        match self.gdi_name(display) {
+            Some(n) => plan.colors(&n),
+            None => plan.colors_unnamed(),
+        }
     }
 
     /// Enumerate every NVIDIA display handle (one per connected output).
@@ -232,12 +265,22 @@ impl Nvapi {
         self.get_vibrance_for(display)
     }
 
-    /// Set the same vibrance level on EVERY connected NVIDIA output.
-    /// This is the correct path for presets — otherwise monitor 2 keeps a stale value
-    /// and shows a visibly different color from monitor 1.
+    /// Set the same vibrance level on every output the user chose to colour
+    /// (all of them by default) and put the rest on their own default. Every
+    /// output is written, otherwise one keeps a stale level and shows a
+    /// visibly different color. HDR outputs get vibrance like any other.
     pub fn set_vibrance(&self, level: i32) -> Result<(), String> {
+        let plan = crate::displays::plan();
+        if !plan.usable() {
+            return Err("monitor layout is changing, try again".into());
+        }
         for_each_display(self.all_displays(), NO_DISPLAY, |d| {
-            self.set_vibrance_for(d, level)
+            if self.colors(&plan, d) {
+                self.set_vibrance_for(d, level)
+            } else {
+                let default = self.get_vibrance_for(d)?.default;
+                self.set_vibrance_for(d, default)
+            }
         })
     }
 
@@ -318,11 +361,13 @@ impl Nvapi {
         Ok(ctl)
     }
 
-    /// Bits per channel of the signal on the output carrying the fewest, for
-    /// the shades readout. None when no output answers.
+    /// Bits per channel of the signal on the coloured output carrying the
+    /// fewest, for the shades readout. None when no output answers.
     pub fn output_bits(&self) -> Option<u8> {
+        let plan = crate::displays::plan();
         self.all_displays()
             .into_iter()
+            .filter(|&d| self.colors(&plan, d))
             .filter_map(|d| self.dither_target(d).ok())
             .filter_map(|t| self.bpc_for(t).ok())
             .map(|bpc| match bpc {

@@ -80,11 +80,13 @@ pub fn distinct_shades(d: ColorDials, bits: u8) -> u16 {
 /// bare `"DISPLAY"` DC reports success but silently *cannot* read/write gamma
 /// (the cause of the v2 "stuck grayscale on one monitor" bug). A DC is kept only
 /// if `GetDeviceGammaRamp` actually succeeds on it, so callers only ever touch
-/// outputs that genuinely support ramp control.
-fn display_dcs() -> Vec<HDC> {
+/// outputs that genuinely support ramp control. Each DC comes with its
+/// `\\.\DISPLAYn` name so callers can tell the monitors apart.
+fn display_dcs() -> Vec<(String, HDC)> {
     let mut dcs = Vec::new();
     for n in 1..=16u32 {
-        let name: Vec<u16> = format!("\\\\.\\DISPLAY{n}\0").encode_utf16().collect();
+        let gdi = format!("\\\\.\\DISPLAY{n}");
+        let name: Vec<u16> = format!("{gdi}\0").encode_utf16().collect();
         let dc = unsafe { CreateDCW(PCWSTR(name.as_ptr()), PCWSTR::null(), PCWSTR::null(), None) };
         if dc.is_invalid() {
             continue;
@@ -93,7 +95,7 @@ fn display_dcs() -> Vec<HDC> {
         let mut probe: GammaRamp = [[0u16; 256]; 3];
         let ok = unsafe { GetDeviceGammaRamp(dc, probe.as_mut_ptr() as *mut _) };
         if ok.as_bool() {
-            dcs.push(dc);
+            dcs.push((gdi, dc));
         } else {
             unsafe {
                 let _ = DeleteDC(dc);
@@ -103,20 +105,65 @@ fn display_dcs() -> Vec<HDC> {
     dcs
 }
 
-/// Push a ramp to every gamma-capable monitor. Succeeds if at least one took it.
+/// Multiply each channel of a ramp (red, green, blue) by `m`, clamped to
+/// 0.5..=1.0 so a bad value can't black a channel out.
+pub fn scale_ramp(ramp: &GammaRamp, m: [f64; 3]) -> GammaRamp {
+    let mut out = *ramp;
+    for (ch, k) in out.iter_mut().zip(m) {
+        let k = k.clamp(0.5, 1.0);
+        for v in ch.iter_mut() {
+            *v = (f64::from(*v) * k).round() as u16;
+        }
+    }
+    out
+}
+
+/// Re-write the last applied ramp now (after a white-balance change).
+pub fn reassert() -> Result<(), String> {
+    let last = last_ramp();
+    match last.as_ref() {
+        Some(r) => write_ramp(r),
+        None => write_ramp(&build_ramp(ColorDials::default())),
+    }
+}
+
+/// Push a ramp to every monitor the user chose (`displays::plan`). The others,
+/// and any monitor in HDR, get a linear ramp: a gamma ramp is an SDR tool.
+/// Succeeds if at least one chosen SDR monitor took the ramp, or if there was
+/// none to write (every chosen monitor is in HDR).
 fn write_ramp(ramp: &GammaRamp) -> Result<(), String> {
     let dcs = display_dcs();
     if dcs.is_empty() {
         return Err("no display DC available".into());
     }
-    let mut any_ok = false;
-    for dc in dcs {
+    let plan = crate::displays::plan();
+    if !plan.usable() {
+        // Mid mode change: wait for the next pulse rather than risk touching
+        // a monitor the user left out.
+        return Err("monitor layout is changing, try again".into());
+    }
+    let linear = build_ramp(ColorDials::default());
+    let (mut wanted, mut any_ok) = (false, false);
+    for (gdi, dc) in dcs {
+        let hdr = plan.hdr(&gdi);
+        let colored = plan.colors(&gdi) && !hdr;
+        let base = if colored { ramp } else { &linear };
+        // The monitor's own white balance rides on top of whatever it gets.
+        let balanced = plan
+            .white(&gdi)
+            .filter(|_| !hdr)
+            .map(|m| scale_ramp(base, m));
+        let r = balanced.as_ref().unwrap_or(base);
         unsafe {
-            any_ok |= SetDeviceGammaRamp(dc, ramp.as_ptr() as *const _).as_bool();
+            let ok = SetDeviceGammaRamp(dc, r.as_ptr() as *const _).as_bool();
             let _ = DeleteDC(dc);
+            if colored {
+                wanted = true;
+                any_ok |= ok;
+            }
         }
     }
-    if any_ok {
+    if any_ok || !wanted {
         Ok(())
     } else {
         Err("SetDeviceGammaRamp failed (driver may clamp extreme ramps)".into())
@@ -176,6 +223,17 @@ pub fn start_pulse(interval_ms: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn white_balance_scales_each_channel_and_clamps() {
+        let linear = build_ramp(ColorDials::default());
+        let r = scale_ramp(&linear, [0.9, 1.0, 0.1]);
+        assert_eq!(r[0][255], (65535.0f64 * 0.9).round() as u16);
+        assert_eq!(r[1], linear[1]);
+        // 0.1 is clamped to 0.5: a channel can never be blacked out.
+        assert_eq!(r[2][255], (65535.0f64 * 0.5).round() as u16);
+        assert_eq!(r[0][0], 0);
+    }
 
     #[test]
     fn shades_lost_per_preset_on_an_8_bit_signal() {

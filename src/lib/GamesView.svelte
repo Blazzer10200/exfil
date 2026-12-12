@@ -1,21 +1,18 @@
 <script lang="ts">
-  // GAMES: one row per bound program and the preset it switches in.
-  import { Monitor, ShieldCheck } from "lucide-svelte";
-  import { slotAccent } from "./api";
+  // GAMES: one card row per bound program and the preset it switches in,
+  // with Desktop as the locked fallback row on top.
+  import { Monitor, ShieldCheck, Plus, Pencil, Lock, Gamepad2, ChevronDown } from "lucide-svelte";
   import { app, type Binding } from "./state.svelte";
-  import ProgramPicker from "./ProgramPicker.svelte";
+  import Titlebar from "./Titlebar.svelte";
   import ArmChip from "./ArmChip.svelte";
 
-  let picker = $state(false);
   const userPresets = $derived(app.presets.filter((p) => p.slot !== "Normal"));
 
-  const title = (exe: string) => exe.replace(/\.exe$/i, "").toUpperCase();
+  const title = (exe: string) => {
+    const base = exe.replace(/\.exe$/i, "");
+    return base.charAt(0).toUpperCase() + base.slice(1);
+  };
   const mono = (exe: string) => exe.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase() || "?";
-  // Monogram tint = the bound preset's palette accent (same index rule as the Color strip).
-  function accent(b: Binding): string | null {
-    const i = userPresets.findIndex((p) => p.slot === b.preset.slot);
-    return i < 0 ? null : slotAccent(b.preset.slot, i);
-  }
 
   // Moving a program to another preset is one backend call: binding an exe
   // to a slot clears it from whichever slot held it before.
@@ -30,155 +27,118 @@
   }
 </script>
 
-<div class="head">
-  <span class="title display">BINDINGS</span>
-  <span class="help mono">which preset switches in while a program runs</span>
-  <span class="grow"></span>
-  <button class="chip lg accent" onclick={() => (picker = true)}>+ BIND GAME</button>
-</div>
+<Titlebar title="Games" sub="Each game switches in its own preset while it runs, then hands back">
+  {#snippet actions()}
+    <button class="btn primary sm" onclick={() => (app.picker = "create")}><Plus size={15} /> Bind a game</button>
+  {/snippet}
+</Titlebar>
 
-<div class="body" class:grid={app.grid}>
+<div class="body">
   {#if app.bindings.length}
-    <div class="cols mono">
-      <span></span><span>PROGRAM</span><span>COLOR PRESET</span><span class="st">STATUS</span><span></span>
-    </div>
-    <div class="row desktop">
-      <span class="mono-gram"><Monitor size={11} /></span>
-      <span class="prog"><span class="t display">DESKTOP</span><span class="e mono">fallback when no bound program is in front</span></span>
-      <span class="pill dim">NORMAL ▾</span>
-      <span class="status mono" class:on={!app.inFrontBound}>
-        <span class="dot"></span><span class="st">{app.inFrontBound ? "STANDBY" : "ACTIVE"}</span>
-      </span>
-      <span class="acts"><span class="locked mono">LOCKED</span></span>
-    </div>
-    {#each app.bindings as b, i (b.exe)}
-      {@const front = app.inFront === b.exe}
-      {@const ac = accent(b)}
-      <div class="row" class:front style="--i: {i}">
-        <span class="mono-gram" class:tinted={!!ac} style={ac ? `--ac: ${ac}` : ""}>{mono(b.exe)}</span>
-        <span class="prog"><span class="t display">{title(b.exe)}</span><span class="e mono">{b.exe}</span></span>
-        <select class="pill sel" value={b.preset.slot} onchange={(e) => void setPreset(b, e.currentTarget)}>
-          {#each userPresets as p (p.slot)}<option value={p.slot}>{p.name.toUpperCase()}</option>{/each}
-        </select>
-        <span class="status mono" class:on={front}>
-          <span class="dot" class:blink={front}></span><span class="st">{front ? "RUNNING" : "IDLE"}</span>
+    <div class="list card">
+      <div class="row desktop">
+        <span class="avatar"><Monitor size={16} /></span>
+        <span class="prog">
+          <span class="t">Desktop</span>
+          <span class="e">When no bound game is in front</span>
         </span>
-        <span class="acts">
-          <button class="chip xs" onclick={() => void edit(b)}>EDIT</button>
-          <ArmChip label="✕" confirm="SURE?" size="xs" onconfirm={() => void unbind(b)} />
-        </span>
+        <span class="preset-fixed"><span class="pdot" style="--sw: var(--slot-normal)"></span>Normal <Lock size={12} /></span>
+        <span class="status" class:on={!app.inFrontBound}><span class="sdot"></span>{app.inFrontBound ? "Standby" : "Active"}</span>
+        <span class="acts"></span>
       </div>
-    {/each}
+      {#each app.bindings as b, i (b.exe)}
+        {@const front = app.inFront === b.exe}
+        <div class="row" class:front style="--i: {i}; --ac: {app.accentFor(b.preset.slot)}">
+          <span class="avatar tinted mono">{mono(b.exe)}</span>
+          <span class="prog">
+            <span class="t">{title(b.exe)}</span>
+            <span class="e mono">{b.exe}</span>
+          </span>
+          <label class="select">
+            <span class="pdot" style="--sw: var(--ac)"></span>
+            <select value={b.preset.slot} aria-label="Preset for {b.exe}" onchange={(e) => void setPreset(b, e.currentTarget)}>
+              {#each userPresets as p (p.slot)}<option value={p.slot}>{p.name}</option>{/each}
+            </select>
+            <ChevronDown size={14} />
+          </label>
+          <span class="status" class:on={front}><span class="sdot"></span>{front ? "Running" : "Idle"}</span>
+          <span class="acts">
+            <button class="btn ghost icon sm" title="Edit preset" aria-label="Edit preset" onclick={() => void edit(b)}><Pencil size={15} /></button>
+            <ArmChip label="Unbind" confirm="Unbind?" size="sm" icon onconfirm={() => void unbind(b)} />
+          </span>
+        </div>
+      {/each}
+    </div>
   {:else}
-    <div class="empty">
-      <span class="display et">NO GAMES BOUND YET</span>
-      <span class="mono ed">bind a running game and EXFIL switches its preset in while the game runs</span>
+    <div class="empty card">
+      <span class="hero"><Gamepad2 size={26} strokeWidth={1.6} /></span>
+      <h2>No games bound yet</h2>
+      <p>Start a game, then pick it here. EXFIL makes a preset named after it and switches it in whenever the game runs.</p>
       <span class="eb">
-        <button class="chip lg accent" onclick={() => (picker = true)}>PICK A RUNNING GAME</button>
-        <button class="chip lg" onclick={() => app.setView("color")}>TUNE COLOR FIRST</button>
+        <button class="btn primary" onclick={() => (app.picker = "create")}><Plus size={15} /> Pick a running game</button>
+        <button class="btn" onclick={() => app.setView("color")}>Tune color first</button>
       </span>
     </div>
   {/if}
-  <div class="callout mono">
-    <ShieldCheck size={13} />
-    DETECTION IS A READ-ONLY WINDOW/PROCESS ENUMERATION · NO INJECTION · NO HOOKS · BATTLEYE / EAC SAFE
-  </div>
+  <p class="callout">
+    <ShieldCheck size={15} />
+    <span>Detection is a read-only window and process list. No injection, no hooks: safe with BattlEye and EAC.</span>
+  </p>
 </div>
 
-{#if picker}
-  <ProgramPicker sub="A new preset named after the game, bound to it" onpick={(exe, t) => void app.createPresetFromGame(exe, t)} onclose={() => (picker = false)} boundTo={app.boundTo} boundHint="opens it" />
-{/if}
-
 <style>
-  .head {
-    height: 44px;
-    flex: 0 0 44px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 0 16px;
-    border-bottom: 1px solid var(--hud-line);
-  }
-  .title {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    color: var(--hud-fg-hi);
-  }
-  .help {
-    font-size: 10px;
-    color: var(--hud-fg-low);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .grow {
-    flex: 1;
-  }
   .body {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 14px 16px;
+    gap: 14px;
+    padding: 2px 24px 20px;
   }
-  .body.grid {
-    background-image: var(--hud-grid);
-    background-size: 24px 24px;
+  .list {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
-  .cols,
   .row {
     display: grid;
-    grid-template-columns: 22px 1.4fr 1fr 96px 84px;
-    gap: 12px;
+    grid-template-columns: 36px minmax(0, 1.3fr) minmax(130px, 1fr) 84px 68px;
+    gap: 14px;
     align-items: center;
+    padding: 12px 14px;
+    animation: rise 240ms var(--ease) both;
+    animation-delay: calc(var(--i, 0) * 35ms);
+    transition: background 120ms var(--ease);
   }
-  .cols {
-    padding: 0 12px 6px;
-    font-family: var(--font-display);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    color: var(--hud-fg-low);
-    border-bottom: 1px solid var(--hud-line-2);
-    margin-bottom: -4px;
-  }
-  .row {
-    padding: 10px 12px;
-    border: 1px solid var(--hud-line-2);
-    border-radius: var(--hud-r);
-    background: var(--hud-panel);
-    animation: hud-in 220ms var(--ease-hud) both;
-    animation-delay: calc(var(--i, 0) * 40ms);
-    transition: background 120ms var(--ease-hud), border-color 160ms var(--ease-hud);
+  .row + .row {
+    border-top: 1px solid var(--line);
   }
   .row:hover {
-    background: var(--hud-hover);
+    background: oklch(1 0 0 / 0.025);
   }
   .row.front {
-    border-color: color-mix(in oklab, var(--ok) 35%, var(--hud-line-2));
+    background: linear-gradient(90deg, var(--ok-soft), transparent 60%);
   }
   .row.desktop {
-    background: var(--hud-panel-2);
+    background: oklch(1 0 0 / 0.02);
   }
-  .mono-gram {
-    width: 16px;
-    height: 16px;
+  .avatar {
+    width: 36px;
+    height: 36px;
     display: grid;
     place-items: center;
-    border-radius: 2px;
-    background: var(--hud-pill);
-    font-family: var(--font-mono);
-    font-size: 8px;
-    font-weight: 700;
-    color: var(--hud-fg-3);
+    border-radius: var(--r);
+    background: var(--surface-3);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--fg-muted);
   }
-  .mono-gram.tinted {
-    background: color-mix(in oklab, var(--ac) 22%, var(--hud-pill));
-    border: 1px solid color-mix(in oklab, var(--ac) 55%, transparent);
+  .avatar.tinted {
+    background: color-mix(in oklab, var(--ac) 18%, var(--surface-2));
+    border: 1px solid color-mix(in oklab, var(--ac) 40%, transparent);
     color: var(--ac);
+    box-shadow: 0 4px 14px -6px color-mix(in oklab, var(--ac) 60%, transparent);
   }
   .prog {
     display: flex;
@@ -186,134 +146,161 @@
     gap: 2px;
     min-width: 0;
   }
-  .prog .t {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+  .t {
+    font-size: 13.5px;
+    font-weight: 550;
+    color: var(--fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .prog .e {
-    font-size: 9.5px;
-    color: var(--hud-fg-low);
+  .e {
+    font-size: 11.5px;
+    color: var(--fg-faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .pill {
-    height: 24px;
+  .pdot {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-radius: 50%;
+    background: var(--sw);
+  }
+  .preset-fixed {
     display: inline-flex;
     align-items: center;
-    padding: 0 8px;
-    border: 1px solid var(--hud-line-3);
-    border-radius: var(--hud-r);
-    background: var(--hud-pill);
-    font-family: var(--font-display);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    color: var(--hud-fg-2);
-    white-space: nowrap;
+    gap: 8px;
+    height: 32px;
+    padding: 0 10px;
+    color: var(--fg-muted);
   }
-  .pill.dim {
-    opacity: 0.55;
+  .select {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line-2);
+    background: var(--surface-2);
+    color: var(--fg-muted);
+    box-shadow: var(--highlight);
+    transition: border-color 140ms var(--ease);
   }
-  .sel {
+  .select:hover {
+    border-color: var(--line-3);
+  }
+  .select:focus-within {
+    border-color: color-mix(in oklab, var(--accent) 70%, transparent);
+  }
+  .select select {
     -webkit-appearance: none;
     appearance: none;
+    position: absolute;
+    inset: 0;
     width: 100%;
-    cursor: pointer;
-    background-image: linear-gradient(45deg, transparent 50%, var(--hud-fg-dim) 50%), linear-gradient(135deg, var(--hud-fg-dim) 50%, transparent 50%);
-    background-position: calc(100% - 12px) 10px, calc(100% - 8px) 10px;
-    background-size: 4px 4px, 4px 4px;
-    background-repeat: no-repeat;
-    padding-right: 22px;
-  }
-  .sel:hover {
-    border-color: var(--hud-line-5);
-  }
-  .sel:focus {
+    padding: 0 30px 0 26px;
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font-size: 13px;
     outline: none;
-    border-color: var(--accent);
+    cursor: pointer;
   }
-  .sel option {
-    background: var(--hud-panel);
-    color: var(--hud-fg);
+  .select :global(svg) {
+    margin-left: auto;
+    pointer-events: none;
+  }
+  .select option {
+    background: var(--elevated);
+    color: var(--fg);
   }
   .status {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    color: var(--hud-fg-faint);
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--fg-faint);
   }
   .status.on {
     color: var(--ok);
   }
-  .status .dot {
-    width: 6px;
-    height: 6px;
+  .sdot {
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    background: var(--hud-fg-faint);
+    background: currentColor;
+    opacity: 0.6;
   }
-  .status.on .dot {
-    background: var(--ok);
-    box-shadow: 0 0 6px color-mix(in oklab, var(--ok) 70%, transparent);
-  }
-  .blink {
-    animation: hud-blink 1.6s ease-in-out infinite;
-  }
-  .locked {
-    font-size: 9.5px;
-    letter-spacing: 0.1em;
-    color: var(--hud-fg-faint);
+  .status.on .sdot {
+    opacity: 1;
+    animation: pulse 2s var(--ease) infinite;
   }
   .acts {
     display: flex;
     justify-content: flex-end;
-    gap: 4px;
+    gap: 2px;
   }
   .empty {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
-    padding: 34px 20px;
-    border: 1px dashed var(--hud-line-4);
-    border-radius: var(--hud-r);
+    gap: 6px;
+    padding: 40px 24px;
     text-align: center;
   }
-  .et {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    color: var(--hud-fg-2);
+  .hero {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 8px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--r-lg);
+    background: var(--accent-soft);
+    border: 1px solid color-mix(in oklab, var(--accent) 30%, transparent);
+    color: var(--accent);
+    box-shadow: 0 10px 30px -10px color-mix(in oklab, var(--accent) 60%, transparent);
   }
-  .ed {
-    font-size: 10px;
-    color: var(--hud-fg-low);
-    max-width: 380px;
-    line-height: 1.5;
+  .empty h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .empty p {
+    margin: 0;
+    max-width: 400px;
+    font-size: 13px;
+    color: var(--fg-muted);
   }
   .eb {
     display: flex;
     gap: 8px;
-    margin-top: 8px;
+    margin-top: 14px;
   }
   .callout {
-    margin-top: auto;
+    margin: auto 0 0;
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border: 1px solid color-mix(in oklab, var(--telemetry) 25%, transparent);
-    border-radius: var(--hud-r);
-    background: color-mix(in oklab, var(--telemetry) 5%, transparent);
-    font-size: 9.5px;
-    letter-spacing: 0.06em;
-    color: var(--telemetry-text);
+    gap: 9px;
+    padding: 10px 14px;
+    border-radius: var(--r);
+    background: color-mix(in oklab, var(--info) 6%, transparent);
+    border: 1px solid color-mix(in oklab, var(--info) 18%, transparent);
+    font-size: 12px;
+    color: var(--fg-muted);
   }
-  @media (max-width: 780px) {
-    .st {
+  .callout :global(svg) {
+    flex-shrink: 0;
+    color: var(--info);
+  }
+  @media (max-width: 860px) {
+    .row {
+      grid-template-columns: 36px minmax(0, 1fr) minmax(120px, 1fr) 68px;
+    }
+    .status {
       display: none;
     }
   }

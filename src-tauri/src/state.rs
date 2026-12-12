@@ -22,6 +22,11 @@ pub struct AppState {
     /// True while EXFIL has the driver's dithering switched on, so exit only
     /// hands back what EXFIL itself changed.
     dither_on: AtomicBool,
+    /// Vibrance on screen right now (None = each output's driver default),
+    /// including unsaved slider edits. Re-applied after a layout change.
+    on_screen_vibrance: Mutex<Option<i32>>,
+    /// Set by the exit hook so a late layout re-apply can't undo the reset.
+    pub exiting: AtomicBool,
 }
 
 /// Lock a mutex, recovering the guard on poison instead of panicking. With
@@ -43,12 +48,16 @@ impl AppState {
             }
         }
         let store = PresetStore::load();
+        crate::displays::set_targets(store.monitors.clone());
+        crate::displays::set_white(store.white_list());
         Self {
             vibrance,
             manual_active: Mutex::new(store.active.clone()),
             store: Mutex::new(store),
             in_front: Mutex::new(None),
             dither_on: AtomicBool::new(false),
+            on_screen_vibrance: Mutex::new(None),
+            exiting: AtomicBool::new(false),
         }
     }
 
@@ -73,8 +82,37 @@ impl AppState {
         gamma::apply_dials(dials)?;
         if let Some(v) = self.vibrance.as_ref() {
             v.set(vibrance)?;
+            *lock(&self.on_screen_vibrance) = Some(vibrance);
         }
         Ok(())
+    }
+
+    /// After a monitor is plugged in, wakes, or switches HDR: put back what
+    /// is on screen now (not the saved preset, so unsaved slider edits
+    /// survive). The gamma pulse already re-writes the ramp; vibrance and
+    /// dithering are what a reconnected output loses.
+    pub fn reapply_after_layout_change(&self) {
+        if self.exiting.load(Ordering::SeqCst) {
+            return;
+        }
+        if let Err(e) = gamma::reassert() {
+            log::warn!("layout re-apply: gamma failed: {e}");
+        }
+        if let Some(v) = self.vibrance.as_ref() {
+            let level = *lock(&self.on_screen_vibrance);
+            let r = match level {
+                Some(l) => v.set(l),
+                None => v.reset_to_default(),
+            };
+            if let Err(e) = r {
+                log::warn!("layout re-apply: vibrance failed: {e}");
+            }
+        }
+        if self.dither_on.load(Ordering::Relaxed) {
+            if let Err(e) = self.set_dither(true) {
+                log::warn!("layout re-apply: dithering failed: {e}");
+            }
+        }
     }
 
     /// Apply a slot's color to the display and mark it active in the store
@@ -95,6 +133,7 @@ impl AppState {
             gamma::reset()?;
             if let Some(v) = self.vibrance.as_ref() {
                 v.reset_to_default()?;
+                *lock(&self.on_screen_vibrance) = None;
             }
         } else {
             self.apply_color(preset.dials, preset.vibrance)?;
@@ -136,7 +175,50 @@ impl AppState {
             if let Err(e) = v.set(p.vibrance) {
                 log::warn!("boot-time vibrance apply failed: {e}");
             }
+            *lock(&self.on_screen_vibrance) = Some(p.vibrance);
         }
+    }
+
+    /// Choose which monitors presets colour (empty = every monitor), persist
+    /// it, and re-apply the active slot so the change shows at once.
+    pub fn set_monitors(&self, ids: Vec<String>) -> Result<(), String> {
+        let active = {
+            let mut s = lock(&self.store);
+            let old = std::mem::replace(&mut s.monitors, ids.clone());
+            if let Err(e) = s.save() {
+                s.monitors = old;
+                return Err(e);
+            }
+            s.active.clone()
+        };
+        crate::displays::set_targets(ids);
+        self.apply_slot(&active).map(|_| ())
+    }
+
+    /// Set one monitor's white balance (1.0/1.0/1.0 removes it), persist it,
+    /// and re-write the ramps so it shows at once. Touches that monitor only.
+    pub fn set_white_balance(&self, id: String, rgb: [f64; 3]) -> Result<(), String> {
+        let rgb = rgb.map(|k| k.clamp(0.5, 1.0));
+        let list = {
+            let mut s = lock(&self.store);
+            let old = s.white.clone();
+            s.white.retain(|w| w.id != id);
+            if rgb != [1.0, 1.0, 1.0] {
+                s.white.push(crate::store::WhiteBalance {
+                    id,
+                    r: rgb[0],
+                    g: rgb[1],
+                    b: rgb[2],
+                });
+            }
+            if let Err(e) = s.save() {
+                s.white = old;
+                return Err(e);
+            }
+            s.white_list()
+        };
+        crate::displays::set_white(list);
+        gamma::reassert()
     }
 
     /// Whether the GPU driver's dithering can be switched from here.
@@ -188,6 +270,7 @@ impl AppState {
             if let Err(e) = v.reset_to_default() {
                 log::warn!("vibrance reset failed: {e}");
             }
+            *lock(&self.on_screen_vibrance) = None;
         }
     }
 }

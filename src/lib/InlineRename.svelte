@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Inline rename: 24px amber-ringed input, uppercase display, n / max
-  // counter, SAVE ↵ / ESC chips. Enter saves, Escape cancels, blur cancels.
+  // Inline rename in the page header: title-sized input, n / max counter,
+  // Save / Cancel. Enter saves, Escape cancels, blur cancels.
   interface Props {
     value: string;
     onsave: (name: string) => void;
@@ -29,7 +29,7 @@
     node.focus();
     node.select();
   }
-  // Blur cancels unless focus moved to one of our chips.
+  // Blur cancels unless focus moved to one of our buttons.
   let root = $state<HTMLElement>();
   function onfocusout(e: FocusEvent) {
     if (root && e.relatedTarget instanceof Node && root.contains(e.relatedTarget)) return;
@@ -38,33 +38,33 @@
 </script>
 
 <div class="rename" bind:this={root} {onfocusout}>
-  <input class="field name" bind:value={draft} maxlength={max} spellcheck="false" use:focus {onkeydown} />
-  <span class="count mono">{draft.length} / {max}</span>
-  <button class="chip xs accent" onmousedown={(e) => e.preventDefault()} onclick={save}>SAVE ↵</button>
-  <button class="chip xs" onmousedown={(e) => e.preventDefault()} onclick={oncancel}>ESC</button>
+  <input class="field name" bind:value={draft} maxlength={max} spellcheck="false" aria-label="Preset name" use:focus {onkeydown} />
+  <span class="count mono">{draft.length}/{max}</span>
+  <button class="btn primary sm" onmousedown={(e) => e.preventDefault()} onclick={save}>Save</button>
+  <button class="btn ghost sm" onmousedown={(e) => e.preventDefault()} onclick={oncancel}>Cancel</button>
 </div>
 
 <style>
   .rename {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     min-width: 0;
   }
   .name {
-    height: 24px;
-    width: 180px;
-    font-family: var(--font-display);
-    font-size: 11px;
+    height: 30px;
+    margin: -3px 0 -2px;
+    width: 260px;
+    min-width: 0;
+    font-size: 17px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 15%, transparent);
+    letter-spacing: -0.01em;
+    border-color: color-mix(in oklab, var(--accent) 70%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent);
   }
   .count {
-    font-size: 9px;
-    color: var(--hud-fg-faint);
+    font-size: 11px;
+    color: var(--fg-faint);
     white-space: nowrap;
   }
 </style>

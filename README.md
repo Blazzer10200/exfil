@@ -33,15 +33,20 @@ sharing presets — in [`DISTRIBUTING.md`](./DISTRIBUTING.md).
 ## What it does
 
 - **Gamma / brightness / contrast** — driver-level GDI gamma ramps (`Set/GetDeviceGammaRamp`),
-  applied to **every gamma-capable monitor** (`\\.\DISPLAY1..N`, probed live).
+  applied to **every gamma-capable monitor** (`\\.\DISPLAY1..N`, probed live), or only the
+  ones you pick in **Settings → Monitors**. A monitor in Windows HDR keeps a neutral ramp.
 - **Digital vibrance** — on NVIDIA via NVAPI (`SetDVCLevelEx`, raw `nvapi64.dll`
   `QueryInterface`); on AMD via ADL display saturation (raw `atiadlxx.dll`, the same
-  control Radeon software exposes). Either way it's applied to **every connected
-  output** so a second monitor never keeps a stale value.
+  control Radeon software exposes). On NVIDIA it follows your Monitors choice; outputs left
+  out get their own driver default. On AMD it still applies to every output.
 - **Smooth gradients** (NVIDIA) — a gamma ramp on an 8-bit signal merges neighbouring
   shades, which can show as banding in skies and shadows. The Color page shows how many
   of the 256 shades a preset keeps, and **Settings → Smooth gradients** switches on the
   driver's temporal dithering to hide the steps. Off by default.
+- **Monitors** (Settings) — per monitor: whether presets apply, an HDR on/off switch (instead
+  of Win+Alt+B flipping every monitor), a GPU **Color fix** (red/green/blue white balance for
+  that monitor only), and **Tune**, live sliders for the monitor's own brightness, contrast and
+  RGB over DDC/CI.
 - **Your own presets** — a fixed read-only **Normal** baseline (restores each monitor's
   native color) plus presets you create, rename, and delete, tuned live from the color
   controls. Persisted per-user; the last-active preset re-applies on boot.
@@ -110,7 +115,7 @@ The Rust commands need a built frontend (`npm run build`) because the backend em
 
 ```
 src/                     Svelte frontend
-  routes/+page.svelte    app shell: icon rail, titlebar, view, status bar
+  routes/+page.svelte    app shell: sidebar, view, floating toasts
   routes/tray/           the styled tray-menu popup (its own window)
   lib/*View.svelte       the three pages: Color, Games, Settings
   lib/state.svelte.ts    app-wide state and actions

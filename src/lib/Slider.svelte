@@ -12,7 +12,7 @@
     step: number;
     label: string; // aria only
     disabled?: boolean;
-    tone?: "accent" | "telemetry";
+    tone?: "accent" | "light" | "vivid";
     onchange?: (v: number) => void;
   }
   let { value = $bindable(), min, max, step, label, disabled = false, tone = "accent", onchange }: Props = $props();
@@ -113,47 +113,79 @@
 />
 
 <style>
+  /* Rounded 6px track; the fill is a separate layer sized to --pct so it can
+     carry a gradient (per tone) without stretching it. */
   .track {
     -webkit-appearance: none;
     appearance: none;
     display: block;
     width: 100%;
-    height: 10px;
+    height: 20px;
     margin: 0;
-    --fill: var(--accent);
-    background: linear-gradient(to right, var(--fill) 0%, var(--fill) var(--pct), var(--hud-track) var(--pct), var(--hud-track) 100%)
-      center / 100% 2px no-repeat;
+    background: transparent;
+    --fill: var(--accent-grad);
+    --knob: var(--accent);
     outline: none;
     cursor: pointer;
     touch-action: none;
-    transition: background-size 120ms var(--ease-hud);
   }
-  .track.telemetry {
-    --fill: var(--telemetry);
+  .track.light {
+    --fill: linear-gradient(90deg, oklch(0.45 0.005 60), oklch(0.97 0.005 60));
+    --knob: oklch(0.9 0.005 60);
   }
-  .track:hover:not(:disabled) {
-    background-size: 100% 3px;
+  .track.vivid {
+    --fill: linear-gradient(90deg, oklch(0.6 0.03 300), oklch(0.68 0.2 330), oklch(0.75 0.16 230), oklch(0.82 0.17 150));
+    --knob: oklch(0.75 0.16 230);
   }
   .track:disabled {
     cursor: default;
   }
+  .track::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 99px;
+    background:
+      var(--fill) 0 0 / var(--pct) 100% no-repeat,
+      oklch(1 0 0 / 0.09);
+    box-shadow: inset 0 1px 1px oklch(0 0 0 / 0.35);
+  }
+  .track:disabled::-webkit-slider-runnable-track {
+    background:
+      linear-gradient(oklch(1 0 0 / 0.16), oklch(1 0 0 / 0.16)) 0 0 / var(--pct) 100% no-repeat,
+      oklch(1 0 0 / 0.07);
+  }
   .track::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 8px;
-    height: 10px;
+    width: 16px;
+    height: 16px;
+    margin-top: -5px;
     border: 0;
-    border-radius: 1px;
-    background: var(--fill);
-    transition: transform 120ms var(--ease-hud), box-shadow 120ms var(--ease-hud);
+    border-radius: 50%;
+    background: white;
+    box-shadow:
+      0 0 0 3px color-mix(in oklab, var(--knob) 85%, transparent),
+      0 2px 6px oklch(0 0 0 / 0.5);
+    transition:
+      transform 140ms var(--ease),
+      box-shadow 140ms var(--ease);
   }
-  .track:hover::-webkit-slider-thumb {
-    transform: scaleY(1.25);
+  .track:hover:not(:disabled)::-webkit-slider-thumb {
+    transform: scale(1.1);
   }
-  .track:active::-webkit-slider-thumb {
-    box-shadow: 0 0 0 4px color-mix(in oklab, var(--fill) 22%, transparent);
+  .track:active:not(:disabled)::-webkit-slider-thumb {
+    transform: scale(1.15);
+    box-shadow:
+      0 0 0 3px var(--knob),
+      0 0 0 8px color-mix(in oklab, var(--knob) 22%, transparent),
+      0 2px 6px oklch(0 0 0 / 0.5);
   }
   .track:focus-visible::-webkit-slider-thumb {
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--fill) 35%, transparent);
+    box-shadow:
+      0 0 0 3px var(--knob),
+      0 0 0 7px color-mix(in oklab, var(--knob) 35%, transparent);
+  }
+  .track:disabled::-webkit-slider-thumb {
+    background: oklch(0.55 0.005 60);
+    box-shadow: 0 1px 3px oklch(0 0 0 / 0.4);
   }
 </style>

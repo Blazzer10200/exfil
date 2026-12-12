@@ -1,9 +1,10 @@
 <script lang="ts">
-  // Color-view dial card: label + big mono readout, 2px track, range labels.
+  // Color-view dial card: label + tag, large readout, slider, range ends.
   import Slider from "./Slider.svelte";
 
   interface Props {
     label: string;
+    tag?: string; // small pill after the label (e.g. "NVAPI")
     value: number;
     min: number;
     max: number;
@@ -11,7 +12,7 @@
     format: (v: number) => string;
     range: [string, string];
     suffix?: string; // e.g. "/100" rendered small after the value
-    tone?: "accent" | "telemetry";
+    tone?: "accent" | "light" | "vivid";
     disabled?: boolean;
     unavailable?: boolean; // vendor missing → dimmed, dash readout, footnote
     footnote?: string;
@@ -19,6 +20,7 @@
   }
   let {
     label,
+    tag,
     value = $bindable(),
     min,
     max,
@@ -34,20 +36,22 @@
   }: Props = $props();
 </script>
 
-<div class="dial panel" class:telemetry={tone === "telemetry"} class:off={disabled} class:na={unavailable}>
+<div class="dial card" class:off={disabled} class:na={unavailable}>
   <div class="head">
-    <span class="label display">{label}</span>
+    <span class="label">{label}</span>
+    {#if tag}<span class="tag mono">{tag}</span>{/if}
     <span class="value mono">
       {#if unavailable}—{:else}{format(value)}{#if suffix}<span class="suffix">{suffix}</span>{/if}{/if}
     </span>
   </div>
   <Slider bind:value {min} {max} {step} {label} {tone} disabled={disabled || unavailable} {onchange} />
-  <div class="range mono">
-    <span>{range[0]}</span>
-    <span>{range[1]}</span>
-  </div>
   {#if unavailable && footnote}
     <div class="foot">{footnote}</div>
+  {:else}
+    <div class="range mono">
+      <span>{range[0]}</span>
+      <span>{range[1]}</span>
+    </div>
   {/if}
 </div>
 
@@ -56,54 +60,61 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 10px 12px;
-    transition: opacity 160ms var(--ease-hud);
+    padding: 12px 14px 10px;
+    border-radius: var(--r);
+    transition:
+      opacity 160ms var(--ease),
+      border-color 160ms var(--ease);
   }
-  .dial.telemetry {
-    border-color: color-mix(in oklab, var(--telemetry) 30%, var(--hud-line-2));
+  .dial:hover:not(.off):not(.na) {
+    border-color: var(--line-2);
   }
-  .dial.telemetry .label {
-    color: var(--telemetry-text);
-  }
-  .dial.off {
-    opacity: 0.45;
+  .dial.off .head,
+  .dial.off .range {
+    opacity: 0.55;
   }
   .dial.na {
-    opacity: 0.5;
+    opacity: 0.55;
   }
   .head {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+    align-items: center;
+    gap: 7px;
   }
   .label {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    color: var(--hud-fg-muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--fg-2);
+  }
+  .tag {
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: oklch(1 0 0 / 0.06);
+    font-size: 10px;
+    color: var(--fg-faint);
   }
   .value {
-    font-size: 20px;
+    margin-left: auto;
+    font-size: 19px;
     font-weight: 500;
-    color: var(--hud-fg-hi);
-    font-variant-numeric: tabular-nums;
     line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--fg);
   }
   .suffix {
-    font-size: 11px;
-    color: var(--hud-fg-faint);
     margin-left: 1px;
+    font-size: 11px;
+    color: var(--fg-faint);
   }
   .range {
     display: flex;
     justify-content: space-between;
-    font-size: 9px;
-    color: var(--hud-fg-faint);
+    font-size: 10.5px;
+    color: var(--fg-faint);
   }
   .foot {
-    font-family: var(--font-mono);
-    font-size: 9.5px;
-    color: var(--hud-fg-low);
-    line-height: 1.4;
+    font-size: 11px;
+    color: var(--fg-muted);
+    line-height: 1.35;
   }
 </style>

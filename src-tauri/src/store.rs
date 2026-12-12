@@ -113,6 +113,32 @@ pub struct PresetStore {
     /// dithering alone until the user turns this on.
     #[serde(default)]
     pub dither: bool,
+    /// Monitors presets colour, by `displays::Monitor::id`. Empty = every
+    /// monitor (the behaviour before this setting existed).
+    #[serde(default)]
+    pub monitors: Vec<String>,
+    /// Per-monitor white balance on the GPU ramp (see `displays::WHITE`).
+    #[serde(default)]
+    pub white: Vec<WhiteBalance>,
+}
+
+/// One monitor's white balance: red/green/blue multipliers, 1.0 = unchanged.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct WhiteBalance {
+    pub id: String,
+    pub r: f64,
+    pub g: f64,
+    pub b: f64,
+}
+
+impl PresetStore {
+    /// The white-balance list in the shape `displays::set_white` takes.
+    pub fn white_list(&self) -> Vec<(String, [f64; 3])> {
+        self.white
+            .iter()
+            .map(|w| (w.id.clone(), [w.r, w.g, w.b]))
+            .collect()
+    }
 }
 
 fn normal_preset() -> Preset {
@@ -134,6 +160,8 @@ impl Default for PresetStore {
             autostart: true,
             hotkeys: true,
             dither: false,
+            monitors: Vec::new(),
+            white: Vec::new(),
         }
     }
 }

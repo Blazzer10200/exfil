@@ -1,13 +1,17 @@
 <script lang="ts">
-  // Two-click destructive chip: first click arms (fills red, "CLICK TO
-  // CONFIRM"), second runs. Disarms after 4s, on Escape, or on blur.
+  // Two-click destructive button: the first click arms it (fills red, shows
+  // `confirm`), the second runs. Disarms after 4s, on Escape, or on blur.
+  // `icon` = a square trash button until armed.
+  import { Trash2 } from "lucide-svelte";
+
   interface Props {
     label: string;
     confirm?: string;
-    size?: "xs" | "";
+    size?: "sm" | "";
+    icon?: boolean;
     onconfirm: () => void;
   }
-  let { label, confirm = "CLICK TO CONFIRM", size = "", onconfirm }: Props = $props();
+  let { label, confirm = "Click to confirm", size = "", icon = false, onconfirm }: Props = $props();
   let armed = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -30,6 +34,15 @@
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && armed && disarm()} />
 
-<button class="chip danger {size}" class:armed onclick={click} onblur={disarm}>
-  {armed ? confirm : label}
+<button
+  class="btn danger {size}"
+  class:ghost={icon && !armed}
+  class:icon={icon && !armed}
+  class:armed
+  title={icon && !armed ? label : undefined}
+  aria-label={armed ? confirm : label}
+  onclick={click}
+  onblur={disarm}
+>
+  {#if armed}{confirm}{:else if icon}<Trash2 size={15} />{:else}{label}{/if}
 </button>

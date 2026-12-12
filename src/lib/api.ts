@@ -24,6 +24,8 @@ export interface PresetStore {
   autostart: boolean;
   hotkeys: boolean;
   dither: boolean;
+  /** Monitor ids presets colour; empty = every monitor. */
+  monitors: string[];
 }
 
 export interface VibranceInfo {
@@ -132,6 +134,44 @@ export const getInFront = () => invoke<string | null>("get_in_front");
 // Primary monitor as the previews label it ("DISPLAY1", physical size).
 export type MonitorInfo = { name: string; width: number; height: number };
 export const primaryMonitor = () => invoke<MonitorInfo | null>("primary_monitor");
+
+// Connected monitors, left to right, and which ones presets colour. A monitor
+// in Windows HDR gets vibrance but keeps a neutral gamma ramp.
+export type MonitorRow = {
+  id: string; // stable monitor device path
+  name: string; // EDID name, e.g. "Q27GAZD"
+  gdi: string; // "\\.\DISPLAY1"
+  primary: boolean;
+  hdr: boolean;
+  hdr_capable: boolean;
+  x: number;
+  colored: boolean;
+};
+export const listMonitors = () => invoke<MonitorRow[]>("list_monitors");
+// ids = monitors to colour; [] = every monitor. Re-applies the active preset.
+export const setMonitors = (ids: string[]) =>
+  invoke<MonitorRow[]>("set_monitors", { ids });
+
+// Windows HDR for one monitor only (Win+Alt+B flips all of them). Returns the
+// fresh monitor list.
+export const setHdr = (id: string, on: boolean) =>
+  invoke<MonitorRow[]>("set_hdr", { id, on });
+
+// One monitor's white balance on the GPU: [red, green, blue] multipliers,
+// 0.5..1.0 (1.0 = unchanged). Changes that monitor only.
+export const getWhiteBalance = (id: string) => invoke<[number, number, number]>("get_white_balance", { id });
+export const setWhiteBalance = (id: string, r: number, g: number, b: number) =>
+  invoke<void>("set_white_balance", { id, r, g, b });
+
+// The monitor's own picture settings over DDC/CI (what its on-screen menu
+// changes). Only the controls the monitor answers for are returned.
+export type MonitorControlName = "brightness" | "contrast" | "red" | "green" | "blue";
+export type MonitorControl = { name: MonitorControlName; value: number; max: number };
+export const getMonitorControls = (gdi: string) =>
+  invoke<MonitorControl[]>("get_monitor_controls", { gdi });
+// Returns the value the monitor reports afterwards.
+export const setMonitorControl = (gdi: string, control: MonitorControlName, value: number) =>
+  invoke<number>("set_monitor_control", { gdi, control, value });
 
 // Accent palette cycled by a preset's position among non-Normal presets.
 // Normal is fixed grey; everything else pulls from a 6-hue set (see app.css).

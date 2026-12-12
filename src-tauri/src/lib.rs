@@ -16,6 +16,8 @@
 
 mod amd;
 mod commands;
+mod ddc;
+mod displays;
 mod foreground;
 mod gamma;
 mod hotkeys;
@@ -37,6 +39,9 @@ const MAIN_WINDOW: &str = "main";
 const HIDDEN_ARG: &str = "--hidden";
 /// How often the active gamma ramp is re-asserted.
 const GAMMA_PULSE_MS: u64 = 1000;
+/// How often a monitor layout change is checked for; also the settle time
+/// before the active preset is re-applied to a reconnected monitor.
+const LAYOUT_SETTLE_MS: u64 = 2000;
 /// How often the auto-switch watcher polls the process list.
 const WATCHER_INTERVAL_MS: u64 = 2000;
 /// How often the foreground program is sampled.
@@ -90,6 +95,13 @@ pub fn run() {
             commands::set_autostart,
             commands::get_in_front,
             commands::primary_monitor,
+            commands::list_monitors,
+            commands::set_monitors,
+            commands::set_hdr,
+            commands::get_white_balance,
+            commands::set_white_balance,
+            commands::get_monitor_controls,
+            commands::set_monitor_control,
             commands::open_url,
             commands::uninstall_app,
             hotkeys::set_hotkeys,
@@ -140,6 +152,25 @@ pub fn run() {
             // games can't permanently steal the gamma on focus.
             gamma::start_pulse(GAMMA_PULSE_MS);
 
+            // A monitor that is plugged in or wakes from sleep comes back on the
+            // driver's default vibrance (and dithering). When the pulse sees the
+            // layout change, wait for it to settle, then put back what is on screen.
+            {
+                let h = app.handle().clone();
+                std::thread::spawn(move || {
+                    let mut seen = displays::layout_generation();
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_millis(LAYOUT_SETTLE_MS));
+                        let now = displays::layout_generation();
+                        if now == seen {
+                            continue;
+                        }
+                        seen = now;
+                        h.state::<AppState>().reapply_after_layout_change();
+                    }
+                });
+            }
+
             // Per-program auto-switch. When a bound program is the most-recent
             // running one, apply its preset; when the last bound program exits,
             // revert to the user's last manual pick. The frontend listens for
@@ -183,6 +214,11 @@ pub fn run() {
             // on the monitors with no app left to clear it.
             if let tauri::RunEvent::Exit = event {
                 let state = app.state::<AppState>();
+                state
+                    .exiting
+                    .store(true, std::sync::atomic::Ordering::SeqCst);
+                // Per-monitor white balance is EXFIL's too: leave native ramps.
+                displays::set_white(Vec::new());
                 state.reset_display();
                 state.release_dither();
             }

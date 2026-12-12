@@ -1123,7 +1123,7 @@ dependencies = [
 
 [[package]]
 name = "exfil-v2"
-version = "2.5.1"
+version = "2.6.0"
 dependencies = [
  "env_logger",
  "libloading 0.8.9",

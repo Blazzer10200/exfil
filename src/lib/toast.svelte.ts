@@ -1,11 +1,11 @@
-// Status-bar toasts. They replace the IN FRONT slot for a moment: ok/info
+// Floating toasts (Toasts.svelte, bottom of the main area): ok/info
 // auto-clear after 2.2s, errors linger 5s and may carry a right-side action.
 
 type ToastKind = "ok" | "info" | "error";
 export type Toast = {
   kind: ToastKind;
   msg: string;
-  spin?: boolean; // info only — shows a spinning ◌ before the message (update download)
+  spin?: boolean; // info only — shows a spinner before the message (update download)
   action?: { label: string; run: () => void };
 };
 

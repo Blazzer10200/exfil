@@ -1,74 +1,72 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   EXFIL — Tactical HUD design language
-   Dark operator console: 52px icon rail, breadcrumb titlebar, section strip,
-   telemetry status bar. One easing everywhere; amber = action, cyan = data.
+   EXFIL — "Ember" design language (2026-11-25)
+   Warm charcoal surfaces, rounded cards, Geist type in sentence case, one
+   amber-orange accent taken from the logo, and a soft ambient glow tinted by
+   the active preset's colour (--tint, set on the shell).
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
-  /* Surfaces */
-  --hud-bg: oklch(0.12 0.004 250);
-  --hud-rail: oklch(0.10 0.004 250);
-  --hud-panel: oklch(0.16 0.004 250);
-  --hud-panel-2: oklch(0.15 0.004 250);
-  --hud-hover: oklch(0.185 0.004 250);
-  --hud-pill: oklch(0.20 0.004 250);
-  --hud-field: oklch(0.12 0.004 250);
-  --hud-track: oklch(0.28 0.005 250);
-  --hud-toggle-off: oklch(0.30 0.006 250);
-  --hud-titlebar-hover: oklch(0.18 0.004 250);
+  color-scheme: dark;
 
-  /* Lines */
-  --hud-line: oklch(0.22 0.005 250);
-  --hud-line-2: oklch(0.24 0.005 250);
-  --hud-line-3: oklch(0.26 0.006 250);
-  --hud-line-4: oklch(0.28 0.005 250);
-  --hud-line-5: oklch(0.30 0.006 250);
-  --hud-line-6: oklch(0.32 0.006 250);
+  /* Surfaces (warm neutral, hue 60 like the logo's black) */
+  --bg: oklch(0.165 0.004 60);
+  --bg-sidebar: oklch(0.138 0.004 60);
+  --surface: oklch(0.198 0.005 60);
+  --surface-2: oklch(0.228 0.006 60);
+  --surface-3: oklch(0.262 0.006 60);
+  --elevated: oklch(0.215 0.006 60);
+  --field: oklch(0.155 0.004 60);
+
+  /* Lines (translucent so they sit on any surface) */
+  --line: oklch(1 0 0 / 0.07);
+  --line-2: oklch(1 0 0 / 0.11);
+  --line-3: oklch(1 0 0 / 0.17);
+  --highlight: inset 0 1px 0 oklch(1 0 0 / 0.05);
 
   /* Text */
-  --hud-fg: oklch(0.92 0.005 250);
-  --hud-fg-hi: oklch(0.95 0.005 250);
-  --hud-fg-2: oklch(0.85 0.006 255);
-  --hud-fg-3: oklch(0.75 0.01 258);
-  --hud-fg-muted: oklch(0.62 0.012 258);
-  --hud-fg-dim: oklch(0.55 0.012 258);
-  --hud-fg-low: oklch(0.50 0.012 260);
-  --hud-fg-faint: oklch(0.42 0.01 260);
-  --hud-fg-ghost: oklch(0.38 0.008 255);
+  --fg: oklch(0.965 0.003 60);
+  --fg-2: oklch(0.84 0.006 60);
+  --fg-muted: oklch(0.68 0.008 60);
+  --fg-faint: oklch(0.52 0.008 60);
 
   /* Semantic */
-  --accent: oklch(0.80 0.15 75);
-  --accent-hover: oklch(0.87 0.13 75);
-  --accent-fg: oklch(0.22 0.05 75);
+  --accent: oklch(0.79 0.16 64);
+  --accent-2: oklch(0.70 0.185 46);
+  --accent-hover: oklch(0.85 0.14 68);
+  --accent-fg: oklch(0.21 0.045 55);
   --accent-soft: color-mix(in oklab, var(--accent) 14%, transparent);
-  --telemetry: oklch(0.80 0.12 215);
-  --telemetry-text: oklch(0.85 0.10 215);
-  --ok: oklch(0.73 0.18 150);
-  --danger: oklch(0.71 0.17 22);
+  --accent-grad: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+  --ok: oklch(0.77 0.17 152);
+  --ok-soft: color-mix(in oklab, var(--ok) 14%, transparent);
+  --danger: oklch(0.69 0.19 24);
   --danger-soft: color-mix(in oklab, var(--danger) 14%, transparent);
+  --info: oklch(0.80 0.11 225);
 
   /* Preset accent cycle (palette-by-index, see api.ts slotAccent) */
-  --slot-normal: oklch(0.70 0.013 258);
-  --slot-a: oklch(0.80 0.15 75);
-  --slot-b: oklch(0.62 0.16 270);
-  --slot-c: oklch(0.72 0.17 25);
-  --slot-d: oklch(0.78 0.13 180);
-  --slot-e: oklch(0.66 0.16 320);
-  --slot-f: oklch(0.80 0.15 130);
+  --slot-normal: oklch(0.72 0.01 60);
+  --slot-a: oklch(0.79 0.16 64);
+  --slot-b: oklch(0.66 0.17 275);
+  --slot-c: oklch(0.70 0.18 22);
+  --slot-d: oklch(0.78 0.13 182);
+  --slot-e: oklch(0.68 0.18 330);
+  --slot-f: oklch(0.82 0.16 128);
 
-  /* Shape + motion */
-  --hud-r: 3px;
-  --hud-r-sm: 2px;
-  --ease-hud: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Shape, depth, motion */
+  --r-sm: 6px;
+  --r: 10px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow: 0 8px 24px oklch(0 0 0 / 0.35);
+  --shadow-lg: 0 24px 60px oklch(0 0 0 / 0.55), 0 2px 8px oklch(0 0 0 / 0.3);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Type */
-  --font-display: "Chakra Petch", "IBM Plex Sans", system-ui, sans-serif;
-  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font: "Geist Variable", "Segoe UI Variable Text", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Cascadia Mono", Consolas, monospace;
 
-  /* Grid texture overlay (toggle in Settings → General) */
-  --hud-grid: linear-gradient(oklch(1 0 0 / 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, oklch(1 0 0 / 0.025) 1px, transparent 1px);
+  /* Dot texture behind the views (Settings → Background texture) */
+  --dots: radial-gradient(oklch(1 0 0 / 0.045) 1px, transparent 1.2px) 0 0 / 18px 18px;
 }
 
 /* ── Reset ─────────────────────────────────────────────────────────────────── */
@@ -81,11 +79,12 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--hud-bg);
-  color: var(--hud-fg);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  line-height: 1.4;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.45;
+  font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   user-select: none;
@@ -110,30 +109,30 @@ textarea {
   cursor: text;
 }
 :focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: 1px;
+  outline: 2px solid color-mix(in oklab, var(--accent) 70%, transparent);
+  outline-offset: 2px;
 }
 .mono {
   font-family: var(--font-mono);
-}
-.display {
-  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Scrollbars — 8px, quiet */
+/* Scrollbars — thin, rounded, quiet */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: oklch(0.30 0.006 255);
-  border-radius: 2px;
+  background: oklch(1 0 0 / 0.1);
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.38 0.008 255);
+  background-color: oklch(1 0 0 / 0.18);
 }
 
 /* ── Drag regions (frameless window) ───────────────────────────────────────── */
@@ -145,17 +144,17 @@ textarea {
 }
 
 /* ── Keyframes (one family, one easing) ────────────────────────────────────── */
-@keyframes hud-in {
+@keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
-@keyframes hud-fade {
+@keyframes fade {
   from {
     opacity: 0;
   }
@@ -163,39 +162,41 @@ textarea {
     opacity: 1;
   }
 }
-@keyframes hud-pop {
+@keyframes pop {
   from {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.96);
+    transform: translate(-50%, -50%) scale(0.97);
   }
   to {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
   }
 }
-@keyframes hud-bar {
+@keyframes menu-in {
   from {
-    transform: scaleX(0);
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
   }
   to {
-    transform: scaleX(1);
+    opacity: 1;
+    transform: none;
   }
 }
-@keyframes hud-blink {
+@keyframes pulse {
   0%,
   100% {
-    opacity: 1;
+    box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent);
   }
-  50% {
-    opacity: 0.35;
+  70% {
+    box-shadow: 0 0 0 5px transparent;
   }
 }
-@keyframes hud-spin {
+@keyframes spin {
   to {
     transform: rotate(360deg);
   }
 }
-@keyframes hud-shimmer {
+@keyframes shimmer {
   from {
     background-position: 200% 0;
   }
@@ -213,182 +214,225 @@ textarea {
   }
 }
 
-/* ── Shared primitives ─────────────────────────────────────────────────────── */
-
-/* Chip: 22px outline action (RENAME / DUPLICATE / DELETE / COPY …) */
-.chip {
+/* ── Buttons ───────────────────────────────────────────────────────────────── */
+.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: var(--hud-r-sm);
-  border: 1px solid var(--hud-line-4);
-  background: transparent;
-  color: var(--hud-fg-3);
-  font-family: var(--font-display);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--fg-2);
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
+  box-shadow: var(--highlight);
   transition:
-    border-color 140ms var(--ease-hud),
-    color 140ms var(--ease-hud),
-    background 140ms var(--ease-hud),
-    box-shadow 140ms var(--ease-hud);
+    background 140ms var(--ease),
+    border-color 140ms var(--ease),
+    color 140ms var(--ease),
+    box-shadow 140ms var(--ease),
+    transform 100ms var(--ease),
+    opacity 140ms var(--ease);
 }
-.chip:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--hud-fg);
+.btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: var(--line-3);
+  color: var(--fg);
 }
-.chip:disabled {
-  opacity: 0.4;
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
-.chip.danger {
+.btn:disabled {
+  opacity: 0.42;
+}
+.btn.sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.btn.lg {
+  height: 36px;
+  padding: 0 16px;
+}
+.btn.primary {
+  border-color: transparent;
+  background: var(--accent-grad);
+  color: var(--accent-fg);
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.25),
+    0 4px 14px -4px color-mix(in oklab, var(--accent) 55%, transparent);
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--accent-grad);
+  color: var(--accent-fg);
+  filter: brightness(1.07);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.3),
+    0 6px 20px -4px color-mix(in oklab, var(--accent) 70%, transparent);
+}
+.btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.btn.ghost:hover:not(:disabled) {
+  background: oklch(1 0 0 / 0.06);
+  border-color: transparent;
+}
+.btn.danger {
   color: var(--danger);
 }
-.chip.danger:hover:not(:disabled) {
-  border-color: var(--danger);
+.btn.danger:hover:not(:disabled) {
   background: var(--danger-soft);
+  border-color: color-mix(in oklab, var(--danger) 40%, transparent);
   color: var(--danger);
 }
-.chip.danger.armed {
+.btn.danger.armed {
   background: var(--danger);
   border-color: var(--danger);
   color: white;
-  font-weight: 700;
-  box-shadow: 0 0 14px color-mix(in oklab, var(--danger) 35%, transparent);
+  font-weight: 600;
+  box-shadow: 0 4px 16px -4px color-mix(in oklab, var(--danger) 70%, transparent);
 }
-.chip.accent {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-fg);
-  font-weight: 700;
+/* Square icon button */
+.btn.icon {
+  width: 32px;
+  padding: 0;
 }
-.chip.accent:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-  color: var(--accent-fg);
+.btn.icon.sm {
+  width: 28px;
 }
-.chip.lg {
-  height: 26px;
-  padding: 0 10px;
-  font-size: 11px;
-}
-.chip.tall {
-  height: 32px;
-  padding: 0 12px;
-  font-size: 11px;
-}
-.chip.xs {
-  height: 20px;
-  padding: 0 6px;
-  font-size: 9.5px;
-}
-/* Toggle: 28×14 */
-.toggle {
+
+/* ── Switch: 34×20 pill ────────────────────────────────────────────────────── */
+.switch {
   position: relative;
   flex-shrink: 0;
-  width: 28px;
-  height: 14px;
+  width: 34px;
+  height: 20px;
   padding: 0;
-  border: none;
-  border-radius: var(--hud-r-sm);
-  background: var(--hud-toggle-off);
-  transition: background 160ms var(--ease-hud);
+  border: 1px solid var(--line-2);
+  border-radius: 99px;
+  background: var(--surface-3);
+  transition:
+    background 180ms var(--ease),
+    border-color 180ms var(--ease),
+    opacity 180ms var(--ease);
 }
-.toggle::after {
+.switch::after {
   content: "";
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 10px;
-  height: 10px;
-  border-radius: 1px;
-  background: var(--hud-fg-muted);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fg-muted);
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.4);
   transition:
-    left 180ms var(--ease-hud),
-    background 160ms var(--ease-hud);
+    transform 220ms var(--ease),
+    background 180ms var(--ease);
 }
-.toggle.on {
-  background: var(--accent);
+.switch.on {
+  background: var(--accent-grad);
+  border-color: transparent;
 }
-.toggle.on::after {
-  left: 16px;
-  background: var(--hud-bg);
+.switch.on::after {
+  transform: translateX(14px);
+  background: white;
 }
-
-/* Panel card */
-.panel {
-  border-radius: var(--hud-r);
-  background: var(--hud-panel);
-  border: 1px solid var(--hud-line-2);
+.switch:disabled {
+  opacity: 0.45;
 }
-
-/* Section label */
-.sec-label {
-  font-family: var(--font-display);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--hud-fg-low);
+.switch.on:disabled {
+  opacity: 1;
+  background: oklch(1 0 0 / 0.14);
+}
+.switch.on:disabled::after {
+  background: oklch(1 0 0 / 0.55);
 }
 
-/* Text field (filter / code input) */
+/* ── Cards, labels, fields ─────────────────────────────────────────────────── */
+.card {
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--highlight), var(--shadow-sm);
+}
+.eyebrow {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
 .field {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: var(--hud-r-sm);
-  border: 1px solid var(--hud-line-3);
-  background: var(--hud-field);
-  color: var(--hud-fg);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: var(--field);
+  color: var(--fg);
+  font-size: 13px;
   outline: none;
-  transition: border-color 140ms var(--ease-hud);
+  transition:
+    border-color 140ms var(--ease),
+    box-shadow 140ms var(--ease);
 }
 .field::placeholder {
-  color: var(--hud-fg-faint);
+  color: var(--fg-faint);
 }
 .field:focus {
-  border-color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent);
+}
+kbd {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-2);
 }
 
-/* Modal backdrop */
+/* ── Overlays ──────────────────────────────────────────────────────────────── */
 .backdrop {
   position: fixed;
   inset: 0;
   z-index: 60;
   padding: 0;
   border: none;
-  background: oklch(0 0 0 / 0.55);
-  backdrop-filter: blur(2px);
+  background: oklch(0.1 0.004 60 / 0.6);
+  backdrop-filter: blur(6px);
   cursor: default;
-  animation: hud-fade 160ms var(--ease-hud);
+  animation: fade 180ms var(--ease);
 }
 .backdrop.clear {
   background: transparent;
   backdrop-filter: none;
   animation: none;
 }
-
-/* Dropdown menu (strip + NEW, select pills) */
 .menu {
   position: absolute;
   z-index: 70;
-  min-width: 180px;
-  padding: 4px;
+  min-width: 190px;
+  padding: 5px;
   display: flex;
   flex-direction: column;
   gap: 1px;
-  background: oklch(0.14 0.004 250);
-  border: 1px solid var(--hud-line-5);
-  border-radius: var(--hud-r);
-  box-shadow: 0 20px 50px oklch(0 0 0 / 0.65);
-  animation: hud-in 140ms var(--ease-hud);
+  background: var(--elevated);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  box-shadow: var(--highlight), var(--shadow-lg);
+  animation: menu-in 150ms var(--ease);
 }
 .menu.fixed {
   position: fixed;
@@ -399,36 +443,36 @@ textarea {
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
-  padding: 7px 8px;
+  height: 32px;
+  padding: 0 9px;
   border: none;
-  border-radius: var(--hud-r-sm);
+  border-radius: var(--r-sm);
   background: transparent;
-  color: var(--hud-fg-2);
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--fg-2);
+  font-size: 13px;
   text-align: left;
   white-space: nowrap;
   transition:
-    background 120ms var(--ease-hud),
-    color 120ms var(--ease-hud);
+    background 110ms var(--ease),
+    color 110ms var(--ease);
 }
 .menu-item svg {
   flex-shrink: 0;
-  opacity: 0.8;
+  color: var(--fg-muted);
 }
-.menu-item:hover:not(:disabled) {
-  background: oklch(0.18 0.004 250);
-  color: var(--hud-fg);
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+  background: oklch(1 0 0 / 0.07);
+  color: var(--fg);
+  outline: none;
 }
 .menu-item:disabled {
-  color: var(--hud-fg-faint);
+  color: var(--fg-faint);
 }
-.menu-item.danger {
+.menu-item.danger,
+.menu-item.danger svg {
   color: var(--danger);
 }
 .menu-item.danger:hover {
@@ -439,6 +483,6 @@ textarea {
 }
 .menu-sep {
   height: 1px;
-  margin: 3px 4px;
-  background: var(--hud-line);
+  margin: 4px 6px;
+  background: var(--line);
 }

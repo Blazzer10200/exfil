@@ -1,82 +1,109 @@
 <script lang="ts">
-  // 32px drag bar: `EXFIL // SECTION` breadcrumb + version, minimize / close
-  // (close hides to tray — the backend's CloseRequested handler owns that).
-  import { onMount } from "svelte";
+  // Page header + window drag bar: title / subtitle (or a custom `heading`
+  // snippet), view actions, then minimize / close in the top-right corner.
+  // Close hides to tray: the backend's CloseRequested handler owns that.
+  import type { Snippet } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { getVersion } from "@tauri-apps/api/app";
   import { Minus, X } from "lucide-svelte";
-  import { app } from "./state.svelte";
+
+  interface Props {
+    title?: string;
+    sub?: string;
+    heading?: Snippet;
+    actions?: Snippet;
+  }
+  let { title = "", sub = "", heading, actions }: Props = $props();
 
   const win = getCurrentWindow();
-  let version = $state("");
-  onMount(() => {
-    getVersion().then((v) => (version = v)).catch(() => {});
-  });
 </script>
 
-<header class="titlebar drag" data-tauri-drag-region>
-  <span class="crumb display" data-tauri-drag-region>
-    EXFIL
-    <span class="sep">//</span>{app.view.toUpperCase()}
-    {#if version}<span class="ver mono">v{version}</span>{/if}
-  </span>
-  <span class="grow" data-tauri-drag-region></span>
-  <button class="wc no-drag" aria-label="Minimize" title="Minimize" onclick={() => win.minimize()}>
-    <Minus size={14} />
-  </button>
-  <button class="wc close no-drag" aria-label="Close" title="Hide to tray" onclick={() => win.hide()}>
-    <X size={14} />
-  </button>
+<header class="titlebar" data-tauri-drag-region>
+  <div class="head" data-tauri-drag-region>
+    {#if heading}
+      {@render heading()}
+    {:else}
+      <h1 class="title" data-tauri-drag-region>{title}</h1>
+      {#if sub}<p class="sub" data-tauri-drag-region>{sub}</p>{/if}
+    {/if}
+  </div>
+  {#if actions}
+    <div class="actions">{@render actions()}</div>
+  {/if}
+  <div class="wc-group">
+    <button class="wc" aria-label="Minimize" title="Minimize" onclick={() => win.minimize()}>
+      <Minus size={15} />
+    </button>
+    <button class="wc close" aria-label="Close" title="Hide to tray" onclick={() => win.hide()}>
+      <X size={15} />
+    </button>
+  </div>
 </header>
 
 <style>
   .titlebar {
-    height: 32px;
-    flex: 0 0 32px;
+    position: relative;
+    flex: 0 0 auto;
+    min-height: 76px;
     display: flex;
-    align-items: stretch;
-    padding-left: 16px;
-    border-bottom: 1px solid var(--hud-line);
+    align-items: center;
+    gap: 12px;
+    padding: 14px 104px 10px 24px;
   }
-  .crumb {
-    display: inline-flex;
+  .head {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .title {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    color: var(--fg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sub {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--fg-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .actions {
+    display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.18em;
-    color: var(--hud-fg-muted);
-    white-space: nowrap;
   }
-  .sep {
-    color: var(--hud-fg-ghost);
-  }
-  .ver {
-    margin-left: 10px;
-    font-size: 11px;
-    font-weight: 400;
-    letter-spacing: 0;
-    color: var(--hud-fg-faint);
-  }
-  .grow {
-    flex: 1;
+  .wc-group {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
   }
   .wc {
-    width: 40px;
+    width: 46px;
+    height: 34px;
     display: grid;
     place-items: center;
     border: 0;
     background: transparent;
-    color: oklch(0.58 0.012 258);
-    cursor: pointer;
-    transition: background 120ms var(--ease-hud), color 120ms var(--ease-hud);
+    color: var(--fg-muted);
+    transition:
+      background 120ms var(--ease),
+      color 120ms var(--ease);
   }
   .wc:hover {
-    background: var(--hud-titlebar-hover);
-    color: var(--hud-fg);
+    background: oklch(1 0 0 / 0.07);
+    color: var(--fg);
   }
   .wc.close:hover {
-    background: var(--danger);
+    background: oklch(0.6 0.21 25);
     color: #fff;
   }
 </style>

@@ -1,6 +1,6 @@
 [package]
 name = "exfil-v2"
-version = "2.5.1"
+version = "2.6.0"
 description = "EXFIL — per-game color/gamma/vibrance preset tool"
 authors = ["Blazzer"]
 license = "MIT"
@@ -32,6 +32,7 @@ env_logger = "0.11"
 # all writes go through the display driver, BattlEye/EAC-safe).
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
+  "Win32_Devices_Display",
   "Win32_Foundation",
   "Win32_Graphics_Gdi",
   "Win32_UI_ColorSystem",
